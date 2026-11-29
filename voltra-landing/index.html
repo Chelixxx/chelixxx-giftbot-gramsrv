@@ -161,7 +161,16 @@
   <h1 data-i18n="heroTitle">VOLTRA — <span>мессенджер для общения</span></h1>
   <p class="lead" data-i18n="heroText">Общайся, делись медиа и отправляй подарки. Чаты, коллекции и полезные инструменты — в одном приложении.</p>
   <div class="actions" id="vl-download"><a class="btn btn-primary" href="https://archive.org/download/voltra_202611/voltra.apk" data-i18n="apk">↓ Скачать APK</a><a class="btn btn-secondary" href="https://voltra-main.layero.app/" data-i18n="web">Открыть веб-версию ↗</a></div>
-  <div class="soon"><span data-i18n="pc">ПК-версия</span><b data-i18n="soon">СКОРО</b></div>
+  <div id="vl-referral-invite" hidden style="margin:18px auto 0;max-width:900px;padding:18px 20px;border:1px solid rgba(49,139,237,.25);border-radius:16px;background:linear-gradient(135deg,rgba(49,139,237,.12),rgba(123,92,255,.09));text-align:left">
+   <div style="font-weight:850;font-size:16px;margin-bottom:6px">🎁 Тебя пригласили в VOLTRA!</div>
+   <div style="font-size:13px;opacity:.82;margin-bottom:12px">Зарегистрируйся в VOLTRA, затем отправь код в «Избранное», чтобы подтвердить приглашение.</div>
+   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <strong id="vl-referral-code" style="font-size:18px;letter-spacing:1px;color:var(--blue)"></strong>
+    <button class="copy-btn" id="vl-referral-copy" type="button">Скопировать код</button>
+    <a class="btn btn-primary" href="https://voltra-main.layero.app/">Открыть VOLTRA ↗</a>
+   </div>
+   <div style="font-size:12px;opacity:.75;margin-top:10px">После регистрации отправь в «Избранное»: <code id="vl-referral-command"></code></div>
+  </div>
   <div class="promo" id="vl-promo">
    <div class="promo-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h24v15H4zM2 9h28v5H2zM16 9v19M16 9C7 9 7 2 12 2c4 0 4 7 4 7Zm0 0c9 0 9-7 4-7-4 0-4 7-4 7Z"/></svg></div>
    <div><div class="promo-title" data-i18n="promoTitle">Ежедневный промокод</div><div class="promo-note" data-i18n="promoNote">Обновляется каждый день в 00:00 по Екатеринбургу</div></div>
@@ -205,6 +214,20 @@
  const themeBtn=root.querySelector('#vl-theme');let theme='light';try{theme=localStorage.getItem('voltra-theme')||'light'}catch(e){}
  function setTheme(v){theme=v==='dark'?'dark':'light';root.dataset.theme=theme;themeBtn.textContent=theme==='dark'?'☀':'☾';try{localStorage.setItem('voltra-theme',theme)}catch(e){}}
  setTheme(theme);themeBtn.addEventListener('click',()=>setTheme(theme==='dark'?'light':'dark'));
+ // Referral landing: preserve the inviter code in the URL and make the post-signup claim step explicit.
+ const referralCode=(new URLSearchParams(window.location.search).get('ref')||'').trim().toUpperCase();
+ if(/^[A-F0-9]{10}$/.test(referralCode)){
+   const invite=root.querySelector('#vl-referral-invite');
+   const codeEl=root.querySelector('#vl-referral-code');
+   const commandEl=root.querySelector('#vl-referral-command');
+   const copyEl=root.querySelector('#vl-referral-copy');
+   codeEl.textContent=referralCode;
+   commandEl.textContent='/referral_claim '+referralCode;
+   invite.hidden=false;
+   copyEl.addEventListener('click',async()=>{
+     try{await navigator.clipboard.writeText(referralCode);copyEl.textContent='Скопировано';setTimeout(()=>copyEl.textContent='Скопировать код',1400)}catch(e){}
+   });
+ }
  // Public GitHub promo registry: only today's entry is shown in the page UI.
  function yektDate(){const a=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Yekaterinburg',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const g=t=>a.find(x=>x.type===t).value;return g('year')+'-'+g('month')+'-'+g('day')}
  const promoCodeEl=root.querySelector('#vl-code');
