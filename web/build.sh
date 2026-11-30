@@ -18,6 +18,7 @@ export VOLTRA_WEB_HOST="${VOLTRA_WEB_HOST:-voltra-main.layero.app}"
 
 echo "[VOLTRA] Applying VOLTRA patches..."
 node "$SCRIPT_DIR/patch-voltra.mjs" "$CLIENT_DIR"
+node "$SCRIPT_DIR/patch-voltra-assets.mjs" "$CLIENT_DIR"
 
 export VITE_TELESRV_DC_HOST="${VITE_TELESRV_DC_HOST:-voltra-server-production.up.railway.app}"
 export VITE_TELESRV_DC_PORT="${VITE_TELESRV_DC_PORT:-443}"
