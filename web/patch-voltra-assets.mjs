@@ -82,9 +82,8 @@ replaceOnce(
   'index.html',
   `<g id="telesrv-logo">
           <rect x="8" y="8" width="144" height="144" rx="40" fill="#6558E8"/>
-          <path d="M44 57h68c9 0 16 7 16 16s-7 16-16 16H87c-10 0-18 8-18 18v25" fill="none" stroke="#FFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M43 87h27" fill="none" stroke="#FFF" stroke-width="16" stroke-linecap="round"/>
-          <circle cx="42" cy="87" r="12" fill="#27C7A5" stroke="#FFF" stroke-width="5"/>
+          <path d="M43 43L80 123L117 43" fill="none" stroke="#FFF" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M93 31L74 76H91L67 130" fill="none" stroke="#27C7A5" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
         </g>`,
   `<g id="telesrv-logo">
           <image href="assets/img/voltra-logo.webp" x="0" y="0" width="160" height="160" preserveAspectRatio="xMidYMid meet"/>
