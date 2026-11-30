@@ -21,7 +21,7 @@ node "$SCRIPT_DIR/patch-voltra.mjs" "$CLIENT_DIR"
 node "$SCRIPT_DIR/patch-voltra-assets.mjs" "$CLIENT_DIR"
 node "$SCRIPT_DIR/patch-voltra-web-improvements.mjs" "$CLIENT_DIR"
 
-export VITE_TELESRV_DC_HOST="${VITE_TELESRV_DC_HOST:-voltra-server-production.up.railway.app}"
+export VITE_TELESRV_DC_HOST="${VITE_TELESRV_DC_HOST:-2-26-49-100.sslip.io}"
 export VITE_TELESRV_DC_PORT="${VITE_TELESRV_DC_PORT:-443}"
 export VITE_TELESRV_WS_PATH="${VITE_TELESRV_WS_PATH:-/apiws}"
 
