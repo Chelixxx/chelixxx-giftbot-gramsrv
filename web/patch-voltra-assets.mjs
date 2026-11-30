@@ -6,11 +6,17 @@ const root = process.argv[2];
 if(!root) throw new Error('Pass the extracted Web client directory.');
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const sourceLogo = path.join(scriptDir, 'brand', 'voltra-logo.webp');
+const logoParts = ['voltra-logo-00.b64', 'voltra-logo-01.b64', 'voltra-logo-02.b64'];
+const encodedLogo = logoParts.map((name) => fs.readFileSync(path.join(scriptDir, 'brand', name), 'utf8').trim()).join('');
+const logoBytes = Buffer.from(encodedLogo, 'base64');
+const expectedLogoSha256 = '7a9c9d593e03d1e9a8560a57eeb9944e1a1e46e63de3aae37b419154f6f7ba61';
+const actualLogoSha256 = (await import('node:crypto')).createHash('sha256').update(logoBytes).digest('hex');
+if(logoBytes.length !== 8432 || actualLogoSha256 !== expectedLogoSha256 || logoBytes.toString('ascii', 0, 4) !== 'RIFF' || logoBytes.toString('ascii', 8, 12) !== 'WEBP') {
+  throw new Error('VOLTRA logo resource failed integrity validation.');
+}
 const imageDir = path.join(root, 'public/assets/img');
 fs.mkdirSync(imageDir, {recursive: true});
-if(!fs.existsSync(sourceLogo)) throw new Error('Missing original VOLTRA logo: ' + sourceLogo);
-fs.copyFileSync(sourceLogo, path.join(imageDir, 'voltra-logo.webp'));
+fs.writeFileSync(path.join(imageDir, 'voltra-logo.webp'), logoBytes);
 
 function replaceOnce(file, oldText, newText, label) {
   const filePath = path.join(root, file);
