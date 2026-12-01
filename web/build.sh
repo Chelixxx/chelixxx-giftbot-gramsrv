@@ -14,7 +14,7 @@ git -C "$CLIENT_DIR" checkout --quiet --detach FETCH_HEAD
 
 # The actual public Layero hostname must be known to the client before
 # patch-voltra.mjs rewrites the upstream brand and accepted host list.
-export VOLTRA_WEB_HOST="${VOLTRA_WEB_HOST:-voltra-main.layero.app}"
+export VOLTRA_WEB_HOST="${VOLTRA_WEB_HOST:-2-26-49-100.sslip.io}"
 
 echo "[VOLTRA] Applying VOLTRA patches..."
 node "$SCRIPT_DIR/patch-voltra.mjs" "$CLIENT_DIR"
