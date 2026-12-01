@@ -54,7 +54,7 @@ func (r *Router) tryHandleVoltraReferral(ctx context.Context, req *tg.MessagesSe
 		if err != nil {
 			return true, tgerr.New(503, "REFERRAL_SERVICE_UNAVAILABLE")
 		}
-		req.Message = "🎁 VOLTRA — реферальная программа\n\nТвоя ссылка: https://voltra-site.layero.dev/?ref=" + code +
+		req.Message = "🎁 VOLTRA — реферальная программа\n\nТвоя ссылка: https://voltra-site.layero.app/?ref=" + code +
 			"\nКод приглашения: " + code +
 			"\n\nПодтверждённых приглашений: " + strconv.FormatInt(count, 10) +
 			"\nПолучено звёзд: " + strconv.FormatInt(total, 10) +
