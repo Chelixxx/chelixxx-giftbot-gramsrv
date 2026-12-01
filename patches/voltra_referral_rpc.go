@@ -58,8 +58,7 @@ func (r *Router) tryHandleVoltraReferral(ctx context.Context, req *tg.MessagesSe
 			"\nКод приглашения: " + code +
 			"\n\nПодтверждённых приглашений: " + strconv.FormatInt(count, 10) +
 			"\nПолучено звёзд: " + strconv.FormatInt(total, 10) +
-			" ⭐\n\nПосле регистрации приглашённый должен отправить в Избранное:\n/referral_claim " + code +
-			"\nЗа одного подтверждённого приглашённого начисляется 10 000 ⭐."
+			" ⭐\n\nКогда друг откроет ссылку и войдёт в VOLTRA, приглашение подтвердится автоматически.\nЗа одного подтверждённого приглашённого начисляется 10 000 ⭐."
 		return false, nil
 	case "/referral_claim":
 		if len(fields) != 2 {
