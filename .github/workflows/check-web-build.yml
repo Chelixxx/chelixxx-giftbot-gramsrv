@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - layero-disable-build-checker
+      - feature/voltrix-wallet
     paths:
       - "web/**"
       - "layero.json"
