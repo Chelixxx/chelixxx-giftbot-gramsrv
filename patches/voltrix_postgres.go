@@ -39,12 +39,23 @@ RETURNING wallet_address`, userID).Scan(&address)
 		err = tx.QueryRow(ctx, "SELECT wallet_address FROM public.voltrix_wallets WHERE user_id=$1", userID).Scan(&address)
 	}
 	if err != nil { return "", fmt.Errorf("ensure VOLTRIX wallet: %w", err) }
+	var status string
+	if err := tx.QueryRow(ctx, "SELECT status FROM public.voltrix_wallets WHERE user_id=$1 FOR SHARE", userID).Scan(&status); err != nil {
+		return "", fmt.Errorf("read VOLTRIX wallet status: %w", err)
+	}
+	if status != "active" { return "", domain.ErrVoltrixAccountInvalid }
 
+	var issuanceExists bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM public.voltrix_ledger_entries WHERE user_id=$1 AND entry_type='issuance')", userID).Scan(&issuanceExists); err != nil {
+		return "", fmt.Errorf("check VOLTRIX issuance: %w", err)
+	}
+	initialUnits := int64(0)
+	if !issuanceExists { initialUnits = domain.VoltrixUnitsPerToken }
 	tag, err := tx.Exec(ctx, `
 INSERT INTO public.voltrix_balances(user_id,balance_units,held_units)
-VALUES($1,$2,0) ON CONFLICT(user_id) DO NOTHING`, userID, domain.VoltrixUnitsPerToken)
+VALUES($1,$2,0) ON CONFLICT(user_id) DO NOTHING`, userID, initialUnits)
 	if err != nil { return "", fmt.Errorf("ensure VOLTRIX balance: %w", err) }
-	if tag.RowsAffected() == 1 {
+	if tag.RowsAffected() == 1 && initialUnits > 0 {
 		if _, err := tx.Exec(ctx, `
 INSERT INTO public.voltrix_ledger_entries(user_id,delta_units,entry_type,memo)
 VALUES($1,$2,'issuance','VOLTRA first wallet grant')`, userID, domain.VoltrixUnitsPerToken); err != nil {
@@ -94,6 +105,9 @@ FROM public.voltrix_transfers WHERE idempotency_key=$1`,req.CommandKey).
 		if !errors.Is(e,pgx.ErrNoRows){return e}
 		fromAddress,e:=s.ensureWalletTx(ctx,tx,req.FromUserID);if e!=nil{return e}
 		_,e=s.ensureWalletTx(ctx,tx,req.ToUserID);if e!=nil{return e}
+		blocked,e:=NewContactStore(tx).IsBlocked(ctx,req.ToUserID,req.FromUserID)
+		if e!=nil{return e}
+		if blocked{return domain.ErrVoltrixAccountInvalid}
 		ids:=[]int64{req.FromUserID,req.ToUserID};sort.Slice(ids,func(i,j int)bool{return ids[i]<ids[j]})
 		for _,id:=range ids { var locked int64; if e=tx.QueryRow(ctx,"SELECT balance_units FROM public.voltrix_balances WHERE user_id=$1 FOR UPDATE",id).Scan(&locked);e!=nil{return e} }
 		var available int64
@@ -154,7 +168,9 @@ FROM public.voltrix_market_listings WHERE id=$1 AND seller_user_id=$2 FOR UPDATE
 		if status!="active"{return domain.ErrVoltrixListingNotFound}
 		out.RemainingUnits=0;out.Status="cancelled"
 		if remaining>0 {
-			if _,e=tx.Exec(ctx,"UPDATE public.voltrix_balances SET held_units=held_units-$2,updated_at=now() WHERE user_id=$1 AND held_units>=$2",userID,remaining);e!=nil{return e}
+			tag,updateErr:=tx.Exec(ctx,"UPDATE public.voltrix_balances SET held_units=held_units-$2,updated_at=now() WHERE user_id=$1 AND held_units>=$2",userID,remaining)
+			if updateErr!=nil{return updateErr}
+			if tag.RowsAffected()!=1{return domain.ErrVoltrixInsufficient}
 		}
 		_,e=tx.Exec(ctx,"UPDATE public.voltrix_market_listings SET remaining_units=0,status='cancelled',updated_at=now() WHERE id=$1",listingID)
 		return e
