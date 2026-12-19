@@ -31,6 +31,7 @@ type voltrixReply struct {
 	TransferID string `json:"transfer_id,omitempty"`
 }
 type voltrixBalanceReply struct {
+	UserID int64 `json:"user_id"`
 	Address string `json:"address"`
 	Balance string `json:"balance"`
 	Held string `json:"held"`
@@ -100,7 +101,7 @@ func (r *Router) tryVoltrixWallet(ctx context.Context, req *tg.MessagesSendMessa
 	case "balance":
 		balance,e:=api.VoltrixBalance(ctx,userID)
 		if e!=nil{return r.voltrixErrorResponse(userID,e),true,nil}
-		response=voltrixReply{OK:true,Type:"balance",Balance:&voltrixBalanceReply{Address:balance.Address,Balance:formatVoltrixUnits(balance.BalanceUnits),Held:formatVoltrixUnits(balance.HeldUnits),Available:formatVoltrixUnits(balance.AvailableUnits)}}
+		response=voltrixReply{OK:true,Type:"balance",Balance:&voltrixBalanceReply{UserID:balance.UserID,Address:balance.Address,Balance:formatVoltrixUnits(balance.BalanceUnits),Held:formatVoltrixUnits(balance.HeldUnits),Available:formatVoltrixUnits(balance.AvailableUnits)}}
 	case "market":
 		market,e:=api.VoltrixMarket(ctx);if e!=nil{return r.voltrixErrorResponse(userID,e),true,nil}
 		out:=&voltrixMarketReply{HourAt:market.HourAt,ActiveListings:market.ActiveListingCount,TotalListed:formatVoltrixUnits(market.TotalListedUnits),Listings:make([]voltrixListingReply,0,len(market.Listings))}
@@ -125,7 +126,7 @@ func (r *Router) tryVoltrixWallet(ctx context.Context, req *tg.MessagesSendMessa
 		memo:="";if len(fields)>4{memo=strings.Join(fields[4:]," ")}
 		result,e:=api.VoltrixTransfer(ctx,domain.VoltrixTransferRequest{FromUserID:userID,ToUserID:recipient,AmountUnits:amount,CommandKey:key,Memo:memo,CreatedAt:now})
 		if e!=nil{return r.voltrixErrorResponse(userID,e),true,nil}
-		response=voltrixReply{OK:true,Type:"transfer",TransferID:result.TransferID,Balance:&voltrixBalanceReply{Address:result.Balance.Address,Balance:formatVoltrixUnits(result.Balance.BalanceUnits),Held:formatVoltrixUnits(result.Balance.HeldUnits),Available:formatVoltrixUnits(result.Balance.AvailableUnits)}}
+		response=voltrixReply{OK:true,Type:"transfer",TransferID:result.TransferID,Balance:&voltrixBalanceReply{UserID:result.Balance.UserID,Address:result.Balance.Address,Balance:formatVoltrixUnits(result.Balance.BalanceUnits),Held:formatVoltrixUnits(result.Balance.HeldUnits),Available:formatVoltrixUnits(result.Balance.AvailableUnits)}}
 	default:
 		response=voltrixReply{OK:false,Error:"UNKNOWN_COMMAND"}
 	}
