@@ -24,7 +24,7 @@ func NewVoltrixStore(db sqlcgen.DBTX) *VoltrixStore { return &VoltrixStore{db: d
 func (s *VoltrixStore) ensureWalletTx(ctx context.Context, tx pgx.Tx, userID int64) (string, error) {
 	if userID <= 0 { return "", domain.ErrVoltrixAccountInvalid }
 	var exists bool
-	if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM users WHERE id=$1)", userID).Scan(&exists); err != nil {
+	if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM users WHERE id=$1 AND NOT is_bot AND deleted_at IS NULL AND id<>777000)", userID).Scan(&exists); err != nil {
 		return "", fmt.Errorf("check VOLTRIX account: %w", err)
 	}
 	if !exists { return "", domain.ErrVoltrixAccountInvalid }
