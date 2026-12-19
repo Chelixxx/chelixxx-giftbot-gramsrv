@@ -117,7 +117,7 @@ func (r *Router) tryVoltrixWallet(ctx context.Context, req *tg.MessagesSendMessa
 	case "cancel":
 		if len(fields)!=3{return r.voltrixErrorResponse(userID,domain.ErrVoltrixListingNotFound),true,nil}
 		item,e:=api.VoltrixCancelListing(ctx,userID,fields[2]);if e!=nil{return r.voltrixErrorResponse(userID,e),true,nil}
-		response=voltrixReply{OK:true,Type:"listing",Listing:&voltrixListingReply{ID:item.ID,Amount:formatVoltrixUnits(item.AmountUnits),Remaining:formatVoltrixUnits(item.RemainingUnits),AskStars:formatVoltrixMicros(item.AskStarsMicros),Status:item.Status}}
+		response=voltrixReply{OK:true,Type:"listing",Listing:&voltrixListingReply{ID:item.ID,SellerUserID:item.SellerUserID,Amount:formatVoltrixUnits(item.AmountUnits),Remaining:formatVoltrixUnits(item.RemainingUnits),AskStars:formatVoltrixMicros(item.AskStarsMicros),Status:item.Status}}
 	case "transfer":
 		if len(fields)<4{return r.voltrixErrorResponse(userID,domain.ErrVoltrixAmountInvalid),true,nil}
 		recipient,e:=strconv.ParseInt(fields[2],10,64);if e!=nil{return r.voltrixErrorResponse(userID,domain.ErrVoltrixAmountInvalid),true,nil}
