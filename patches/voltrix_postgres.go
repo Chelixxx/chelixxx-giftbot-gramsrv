@@ -134,7 +134,7 @@ FROM public.voltrix_market_listings WHERE command_key=$1`,req.CommandKey).
 		if _,e=tx.Exec(ctx,"UPDATE public.voltrix_balances SET held_units=held_units+$2,updated_at=now() WHERE user_id=$1",req.SellerUserID,req.AmountUnits);e!=nil{return e}
 		e=tx.QueryRow(ctx,`
 INSERT INTO public.voltrix_market_listings(seller_user_id,amount_units,remaining_units,ask_stars_per_vltr,command_key,status,created_at,updated_at)
-VALUES($1,$2,$2,$3::numeric/1000000,'$4','active',$5,$5)
+VALUES($1,$2,$2,$3::numeric/1000000,$4,'active',$5,$5)
 RETURNING id::text,seller_user_id,amount_units,remaining_units,round(ask_stars_per_vltr*1000000)::bigint,status,created_at`,req.SellerUserID,req.AmountUnits,req.AskStarsMicros,req.CommandKey,req.CreatedAt).
 			Scan(&out.ID,&out.SellerUserID,&out.AmountUnits,&out.RemainingUnits,&out.AskStarsMicros,&out.Status,&out.CreatedAt)
 		return e
@@ -177,7 +177,7 @@ ON CONFLICT(hour_at) DO NOTHING`,hourAt)
 		if e=tx.QueryRow(ctx,`SELECT hour_at,round(average_ask_stars_per_vltr*1000000)::bigint::text,active_listing_count,total_listed_units
 FROM public.voltrix_market_price_hourly WHERE hour_at=$1`,hourAt).
 			Scan(&out.HourAt,&avg,&out.ActiveListingCount,&out.TotalListedUnits);e!=nil{return e}
-		fmt.Sscan(avg,&out.AverageAskStarsMicros)
+		out.AverageAskStarsMicros,_=strconv.ParseInt(avg,10,64)
 		rows,e:=tx.Query(ctx,`SELECT id::text,seller_user_id,amount_units,remaining_units,
 round(ask_stars_per_vltr*1000000)::bigint,status,created_at
 FROM public.voltrix_market_listings WHERE status='active' AND remaining_units>0
