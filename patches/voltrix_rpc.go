@@ -66,7 +66,7 @@ func parseVoltrixFixed(value string) (int64,error) {
 	if value=="" || strings.HasPrefix(value,"-") || strings.HasPrefix(value,"+") {return 0,domain.ErrVoltrixAmountInvalid}
 	parts:=strings.Split(value,".")
 	if len(parts)>2 || parts[0]=="" {return 0,domain.ErrVoltrixAmountInvalid}
-	whole,err:=strconv.ParseInt(parts[0],10,64);if err!=nil || whole<0 || whole>math.MaxInt64/domain.VoltrixUnitsPerToken{return 0,domain.ErrVoltrixAmountInvalid}
+	whole,err:=strconv.ParseInt(parts[0],10,64);if err!=nil || whole<0 || whole>(int64(^uint64(0)>>1))/domain.VoltrixUnitsPerToken{return 0,domain.ErrVoltrixAmountInvalid}
 	fraction:="";if len(parts)==2{fraction=parts[1]}
 	if len(fraction)>6{return 0,domain.ErrVoltrixAmountInvalid}
 	for len(fraction)<6{fraction+="0"}
