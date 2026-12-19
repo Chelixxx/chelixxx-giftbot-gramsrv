@@ -1,0 +1,10 @@
+--- a/internal/app/stars/service.go
++++ b/internal/app/stars/service.go
+@@
+ type Service struct {
+ 	store         store.StarsStore
+ 	purchaseStore store.StarsPurchaseStore
++	voltrixStore  store.VoltrixStore
+ 	grantAmount   int64
+ 	now           func() time.Time
+ }
