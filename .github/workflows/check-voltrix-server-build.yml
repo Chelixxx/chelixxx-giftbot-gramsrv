@@ -1,0 +1,18 @@
+name: VOLTRIX server compile check
+on:
+  push:
+    branches: [ feature/voltrix-wallet ]
+    paths:
+      - 'Dockerfile'
+      - 'patches/**'
+      - '.github/workflows/check-voltrix-server-build.yml'
+permissions:
+  contents: read
+jobs:
+  build-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build patched VOLTRA server (compile only)
+        run: docker buildx build --platform linux/amd64 --target build --file Dockerfile .
