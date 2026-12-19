@@ -43,6 +43,9 @@ RUN install -D -m 0644 /tmp/telegram_sticker_import.go /src/internal/app/files/t
 
 # VOLTRA promo redemption: authenticated MTProto self-chat command, shared
 # public registry validation, and atomic per-user Stars ledger credit.
+COPY patches/insert_voltrix_handler.sh /tmp/insert_voltrix_handler.sh
+RUN sh /tmp/insert_voltrix_handler.sh
+
 COPY patches/insert_voltra_promo_handler.sh /tmp/insert_voltra_promo_handler.sh
 RUN sh /tmp/insert_voltra_promo_handler.sh
 
@@ -78,6 +81,31 @@ RUN install -D -m 0644 /tmp/voltra_promo_domain.go /src/internal/domain/voltra_p
     && install -D -m 0644 /tmp/voltra_referral_rpc.go /src/internal/rpc/voltra_referral.go \
     && install -D -m 0644 /tmp/20261129100000_voltra_referrals.up.sql /src/deploy/migrations/20261129100000_voltra_referrals.up.sql \
     && install -D -m 0644 /tmp/20261129100000_voltra_referrals.down.sql /src/deploy/migrations/20261129100000_voltra_referrals.down.sql
+
+# VOLTRIX: authenticated internal VLTR ledger and hourly ask-price market.
+COPY patches/voltrix_domain.go /tmp/voltrix_domain.go
+COPY patches/voltrix_store_interface.go /tmp/voltrix_store_interface.go
+COPY patches/voltrix_service.go /tmp/voltrix_service.go
+COPY patches/voltrix_postgres.go /tmp/voltrix_postgres.go
+COPY patches/voltrix_rpc.go /tmp/voltrix_rpc.go
+COPY patches/voltrix_market_worker.go /tmp/voltrix_market_worker.go
+COPY patches/insert_voltrix_server_wiring.sh /tmp/insert_voltrix_server_wiring.sh
+COPY patches/20261219010000_voltrix_wallet.up.sql /tmp/20261219010000_voltrix_wallet.up.sql
+COPY patches/20261219010000_voltrix_wallet.down.sql /tmp/20261219010000_voltrix_wallet.down.sql
+COPY patches/20261219020000_voltrix_market.up.sql /tmp/20261219020000_voltrix_market.up.sql
+COPY patches/20261219020000_voltrix_market.down.sql /tmp/20261219020000_voltrix_market.down.sql
+RUN install -D -m 0644 /tmp/voltrix_domain.go /src/internal/domain/voltrix.go \
+    && install -D -m 0644 /tmp/voltrix_store_interface.go /src/internal/store/voltrix.go \
+    && install -D -m 0644 /tmp/voltrix_service.go /src/internal/app/stars/voltrix.go \
+    && install -D -m 0644 /tmp/voltrix_postgres.go /src/internal/store/postgres/voltrix.go \
+    && install -D -m 0644 /tmp/voltrix_rpc.go /src/internal/rpc/voltrix.go \
+    && install -D -m 0644 /tmp/voltrix_market_worker.go /src/cmd/telesrv/voltrix_market_worker.go \
+    && install -D -m 0644 /tmp/20261219010000_voltrix_wallet.up.sql /src/deploy/migrations/20261219010000_voltrix_wallet.up.sql \
+    && install -D -m 0644 /tmp/20261219010000_voltrix_wallet.down.sql /src/deploy/migrations/20261219010000_voltrix_wallet.down.sql \
+    && install -D -m 0644 /tmp/20261219020000_voltrix_market.up.sql /src/deploy/migrations/20261219020000_voltrix_market.up.sql \
+    && install -D -m 0644 /tmp/20261219020000_voltrix_market.down.sql /src/deploy/migrations/20261219020000_voltrix_market.down.sql \
+    && sh /tmp/insert_voltrix_server_wiring.sh \
+    && gofmt -w /src/internal/domain/voltrix.go /src/internal/store/voltrix.go /src/internal/app/stars/voltrix.go /src/internal/store/postgres/voltrix.go /src/internal/rpc/voltrix.go /src/cmd/telesrv/voltrix_market_worker.go
 
 # Fetch the official star-gift snapshot separately: the pinned gramsrv source
 # commit contains the catalog reader but intentionally does not vendor the
