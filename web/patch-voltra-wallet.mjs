@@ -63,6 +63,10 @@ export default class PopupVoltraWallet extends PopupElement {
   private status: HTMLElement;
   private amountInput: HTMLInputElement;
   private priceInput: HTMLInputElement;
+  private recipientInput: HTMLInputElement;
+  private transferAmountInput: HTMLInputElement;
+  private transferMemoInput: HTMLInputElement;
+  private balanceUserId = 0;
   private busy = false;
 
   constructor() {
@@ -125,6 +129,35 @@ export default class PopupVoltraWallet extends PopupElement {
     publish.addEventListener('click', () => void this.publishListing(publish));
     listingCard.append(listingTitle, this.amountInput, this.priceInput, publish);
 
+    const sendCard = el('div');
+    sendCard.style.cssText = 'display:grid;gap:9px;padding:16px;border:1px solid #3a324e;border-radius:16px;background:#171421;';
+    const sendTitle = el('div', 'Перевести VLTR');
+    sendTitle.style.cssText = 'font-size:14px;font-weight:800;';
+    const sendNote = el('div', 'Внутренний перевод по ID аккаунта VOLTRA.');
+    sendNote.style.cssText = 'font-size:10px;color:#958ca8;';
+    this.recipientInput = el('input') as HTMLInputElement;
+    this.recipientInput.type = 'number';
+    this.recipientInput.min = '1';
+    this.recipientInput.step = '1';
+    this.recipientInput.placeholder = 'ID получателя VOLTRA';
+    this.recipientInput.style.cssText = fieldStyle;
+    this.transferAmountInput = el('input') as HTMLInputElement;
+    this.transferAmountInput.type = 'number';
+    this.transferAmountInput.min = '0.000001';
+    this.transferAmountInput.step = '0.000001';
+    this.transferAmountInput.placeholder = 'Количество VLTR';
+    this.transferAmountInput.style.cssText = fieldStyle;
+    this.transferMemoInput = el('input') as HTMLInputElement;
+    this.transferMemoInput.type = 'text';
+    this.transferMemoInput.maxLength = 100;
+    this.transferMemoInput.placeholder = 'Комментарий (необязательно)';
+    this.transferMemoInput.style.cssText = fieldStyle;
+    const sendButton = el('button', 'Перевести');
+    sendButton.type = 'button';
+    sendButton.style.cssText = 'height:44px;border:0;border-radius:12px;background:#33264d;color:#eee8ff;font-weight:800;';
+    sendButton.addEventListener('click', () => void this.sendTransfer(sendButton));
+    sendCard.append(sendTitle, sendNote, this.recipientInput, this.transferAmountInput, this.transferMemoInput, sendButton);
+
     const offersCard = el('div');
     offersCard.style.cssText = 'display:grid;gap:9px;';
     const offersTitle = el('div', 'Предложения пользователей');
@@ -141,7 +174,7 @@ export default class PopupVoltraWallet extends PopupElement {
     refresh.style.cssText = 'height:40px;border:1px solid #3a324e;border-radius:12px;background:#201b2d;color:#eae5ff;font-weight:700;';
     refresh.addEventListener('click', () => void this.refresh());
 
-    wrap.append(balanceCard, marketCard, listingCard, offersCard, refresh, this.status);
+    wrap.append(balanceCard, marketCard, sendCard, listingCard, offersCard, refresh, this.status);
     this.body.append(wrap);
     this.show();
     void this.refresh();
@@ -151,6 +184,55 @@ export default class PopupVoltraWallet extends PopupElement {
     return rootScope.managers.appMessagesManager.requestVoltrixWallet(command);
   }
 
+  private async sendTransfer(button: HTMLButtonElement) {
+    if(this.busy) return;
+    const recipient = this.recipientInput.value.trim();
+    const amount = this.transferAmountInput.value.trim();
+    const memo = this.transferMemoInput.value.trim().replace(/\\s+/g, ' ');
+    if(!/^\\d+$/.test(recipient) || Number(recipient) <= 0 || !amount || Number(amount) <= 0) {
+      this.status.textContent = 'Укажи ID получателя и корректное количество VLTR.';
+      return;
+    }
+    if(Number(recipient) === this.balanceUserId) {
+      this.status.textContent = 'Нельзя переводить VLTR самому себе.';
+      return;
+    }
+    this.busy = true;
+    button.disabled = true;
+    this.status.textContent = 'Выполняем внутренний перевод…';
+    try {
+      const result = await this.request('transfer ' + recipient + ' ' + amount + (memo ? ' ' + memo : ''));
+      if(!result?.ok) throw new Error(result?.error || 'TRANSFER_FAILED');
+      this.status.textContent = 'Перевод выполнен. ID операции: ' + result.transfer_id;
+      this.transferAmountInput.value = '';
+      this.transferMemoInput.value = '';
+      await this.refreshAfterPublish();
+    } catch(error) {
+      this.status.textContent = 'Перевод не выполнен: ' + String((error as any)?.message || error);
+    } finally {
+      button.disabled = false;
+      this.busy = false;
+    }
+  }
+
+  private async cancelListing(id: string, button: HTMLButtonElement) {
+    if(this.busy) return;
+    this.busy = true;
+    button.disabled = true;
+    this.status.textContent = 'Снимаем объявление и возвращаем VLTR в доступный баланс…';
+    try {
+      const result = await this.request('cancel ' + id);
+      if(!result?.ok) throw new Error(result?.error || 'CANCEL_FAILED');
+      this.status.textContent = 'Объявление снято.';
+      await this.refreshAfterPublish();
+    } catch(error) {
+      this.status.textContent = 'Не удалось снять объявление: ' + String((error as any)?.message || error);
+    } finally {
+      button.disabled = false;
+      this.busy = false;
+    }
+  }
+
   private async refresh() {
     if(this.busy) return;
     this.busy = true;
@@ -158,6 +240,7 @@ export default class PopupVoltraWallet extends PopupElement {
     try {
       const [balance, market] = await Promise.all([this.request('balance'), this.request('market')]);
       if(!balance?.ok || !market?.ok) throw new Error(balance?.error || market?.error || 'VOLTRIX_UNAVAILABLE');
+      this.balanceUserId = Number(balance.balance.user_id || 0);
       this.balanceValue.textContent = balance.balance.available + ' VLTR';
       this.heldValue.textContent = 'Зарезервировано: ' + balance.balance.held + ' VLTR';
       this.averageValue.textContent = market.market.average_ask_stars_per_vltr
@@ -172,6 +255,13 @@ export default class PopupVoltraWallet extends PopupElement {
         const right = el('div', offer.ask_stars_per_vltr + ' ⭐');
         right.style.cssText = 'font-size:12px;font-weight:800;white-space:nowrap;color:#c8b7ff;';
         row.append(left, right);
+        if(Number(offer.seller_user_id) === this.balanceUserId) {
+          const cancel = el('button', 'Снять');
+          cancel.type = 'button';
+          cancel.style.cssText = 'border:1px solid #51466a;border-radius:9px;background:#211b30;color:#d9ceff;padding:7px 9px;font-size:10px;font-weight:700;';
+          cancel.addEventListener('click', () => void this.cancelListing(offer.id, cancel));
+          row.append(cancel);
+        }
         this.marketRows.append(row);
       }
       if(!this.marketRows.childElementCount) this.marketRows.append(el('div', 'Пока нет активных объявлений.'));
@@ -210,6 +300,7 @@ export default class PopupVoltraWallet extends PopupElement {
   private async refreshAfterPublish() {
     const [balance, market] = await Promise.all([this.request('balance'), this.request('market')]);
     if(balance?.ok) {
+      this.balanceUserId = Number(balance.balance.user_id || 0);
       this.balanceValue.textContent = balance.balance.available + ' VLTR';
       this.heldValue.textContent = 'Зарезервировано: ' + balance.balance.held + ' VLTR';
     }
