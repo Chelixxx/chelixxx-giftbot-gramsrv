@@ -39,7 +39,7 @@ CREATE INDEX IF NOT EXISTS voltrix_ledger_user_created_idx ON public.voltrix_led
 -- Existing eligible VOLTRA accounts receive exactly one welcome VLTR in this migration.
 INSERT INTO public.voltrix_wallets(user_id,wallet_address)
 SELECT id,'vltr_' || upper(replace(gen_random_uuid()::text,'-',''))
-FROM public.users WHERE id>0
+FROM public.users WHERE id>0 AND NOT is_bot AND deleted_at IS NULL AND id<>777000
 ON CONFLICT(user_id) DO NOTHING;
 INSERT INTO public.voltrix_balances(user_id,balance_units,held_units)
 SELECT user_id,1000000,0 FROM public.voltrix_wallets
