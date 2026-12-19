@@ -39,6 +39,7 @@ type voltrixBalanceReply struct {
 }
 type voltrixListingReply struct {
 	ID string `json:"id"`
+	SellerUserID int64 `json:"seller_user_id"`
 	Amount string `json:"amount"`
 	Remaining string `json:"remaining"`
 	AskStars string `json:"ask_stars_per_vltr"`
@@ -66,12 +67,14 @@ func parseVoltrixFixed(value string) (int64,error) {
 	if value=="" || strings.HasPrefix(value,"-") || strings.HasPrefix(value,"+") {return 0,domain.ErrVoltrixAmountInvalid}
 	parts:=strings.Split(value,".")
 	if len(parts)>2 || parts[0]=="" {return 0,domain.ErrVoltrixAmountInvalid}
-	whole,err:=strconv.ParseInt(parts[0],10,64);if err!=nil || whole<0 || whole>(int64(^uint64(0)>>1))/domain.VoltrixUnitsPerToken{return 0,domain.ErrVoltrixAmountInvalid}
+	whole,err:=strconv.ParseInt(parts[0],10,64);if err!=nil || whole<0 {return 0,domain.ErrVoltrixAmountInvalid}
 	fraction:="";if len(parts)==2{fraction=parts[1]}
 	if len(fraction)>6{return 0,domain.ErrVoltrixAmountInvalid}
 	for len(fraction)<6{fraction+="0"}
 	var frac int64
 	if fraction!=""{frac,err=strconv.ParseInt(fraction,10,64);if err!=nil{return 0,domain.ErrVoltrixAmountInvalid}}
+	maxInt:=int64(^uint64(0)>>1)
+	if whole>(maxInt-frac)/domain.VoltrixUnitsPerToken{return 0,domain.ErrVoltrixAmountInvalid}
 	out:=whole*domain.VoltrixUnitsPerToken+frac
 	if out<=0{return 0,domain.ErrVoltrixAmountInvalid}
 	return out,nil
@@ -85,7 +88,7 @@ func (r *Router) tryVoltrixWallet(ctx context.Context, req *tg.MessagesSendMessa
 	if err!=nil || userID<=0{return nil,true,tgerr.New(401,"AUTH_KEY_UNREGISTERED")}
 	peer,ok:=r.domainPeerFromInputPeer(userID,req.Peer)
 	if !ok || peer.Type!=domain.PeerTypeUser || peer.ID!=userID {return nil,false,nil}
-	if req.RandomID==0 || req.ScheduleDate!=0 || req.ScheduleRepeatPeriod!=0 || req.QuickReplyShortcut!=nil {
+	if req.RandomID==0 || len(req.Message)>1024 || req.ScheduleDate!=0 || req.ScheduleRepeatPeriod!=0 || req.QuickReplyShortcut!=nil {
 		return nil,true,tgerr.New(400,"VOLTRIX_REQUEST_INVALID")
 	}
 	api,ok:=r.deps.Stars.(voltrixWalletAPI)
@@ -103,7 +106,7 @@ func (r *Router) tryVoltrixWallet(ctx context.Context, req *tg.MessagesSendMessa
 		market,e:=api.VoltrixMarket(ctx);if e!=nil{return r.voltrixErrorResponse(userID,e),true,nil}
 		out:=&voltrixMarketReply{HourAt:market.HourAt,ActiveListings:market.ActiveListingCount,TotalListed:formatVoltrixUnits(market.TotalListedUnits),Listings:make([]voltrixListingReply,0,len(market.Listings))}
 		if market.ActiveListingCount>0{out.AverageAskStars=formatVoltrixMicros(market.AverageAskStarsMicros)}
-		for _,item:=range market.Listings{out.Listings=append(out.Listings,voltrixListingReply{ID:item.ID,Amount:formatVoltrixUnits(item.AmountUnits),Remaining:formatVoltrixUnits(item.RemainingUnits),AskStars:formatVoltrixMicros(item.AskStarsMicros),Status:item.Status})}
+		for _,item:=range market.Listings{out.Listings=append(out.Listings,voltrixListingReply{ID:item.ID,SellerUserID:item.SellerUserID,Amount:formatVoltrixUnits(item.AmountUnits),Remaining:formatVoltrixUnits(item.RemainingUnits),AskStars:formatVoltrixMicros(item.AskStarsMicros),Status:item.Status})}
 		response=voltrixReply{OK:true,Type:"market",Market:out}
 	case "list":
 		if len(fields)!=4{return r.voltrixErrorResponse(userID,domain.ErrVoltrixAmountInvalid),true,nil}
@@ -111,7 +114,7 @@ func (r *Router) tryVoltrixWallet(ctx context.Context, req *tg.MessagesSendMessa
 		ask,e:=parseVoltrixFixed(fields[3]);if e!=nil{return r.voltrixErrorResponse(userID,e),true,nil}
 		item,e:=api.VoltrixCreateListing(ctx,domain.VoltrixListingRequest{SellerUserID:userID,AmountUnits:amount,AskStarsMicros:ask,CommandKey:key,CreatedAt:now})
 		if e!=nil{return r.voltrixErrorResponse(userID,e),true,nil}
-		response=voltrixReply{OK:true,Type:"listing",Listing:&voltrixListingReply{ID:item.ID,Amount:formatVoltrixUnits(item.AmountUnits),Remaining:formatVoltrixUnits(item.RemainingUnits),AskStars:formatVoltrixMicros(item.AskStarsMicros),Status:item.Status}}
+		response=voltrixReply{OK:true,Type:"listing",Listing:&voltrixListingReply{ID:item.ID,SellerUserID:item.SellerUserID,Amount:formatVoltrixUnits(item.AmountUnits),Remaining:formatVoltrixUnits(item.RemainingUnits),AskStars:formatVoltrixMicros(item.AskStarsMicros),Status:item.Status}}
 	case "cancel":
 		if len(fields)!=3{return r.voltrixErrorResponse(userID,domain.ErrVoltrixListingNotFound),true,nil}
 		item,e:=api.VoltrixCancelListing(ctx,userID,fields[2]);if e!=nil{return r.voltrixErrorResponse(userID,e),true,nil}
