@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS public.voltrix_ledger_entries (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS voltrix_ledger_user_created_idx ON public.voltrix_ledger_entries(user_id,created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS voltrix_ledger_single_issuance_idx ON public.voltrix_ledger_entries(user_id) WHERE entry_type='issuance';
 
 -- Existing eligible VOLTRA accounts receive exactly one welcome VLTR in this migration.
 INSERT INTO public.voltrix_wallets(user_id,wallet_address)
