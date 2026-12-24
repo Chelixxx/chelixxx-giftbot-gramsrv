@@ -79,25 +79,27 @@ RUN install -D -m 0644 /tmp/voltra_promo_domain.go /src/internal/domain/voltra_p
     && install -D -m 0644 /tmp/20261129100000_voltra_referrals.up.sql /src/deploy/migrations/20261129100000_voltra_referrals.up.sql \
     && install -D -m 0644 /tmp/20261129100000_voltra_referrals.down.sql /src/deploy/migrations/20261129100000_voltra_referrals.down.sql
 
+ARG VOLTRA_BINARY_ONLY=0
+
 # Fetch the official star-gift snapshot separately: the pinned gramsrv source
 # commit contains the catalog reader but intentionally does not vendor the
 # large, periodically refreshed official-gifts data directory.
-RUN git clone --depth=1 --filter=blob:none --sparse https://github.com/FromGram/server.git /tmp/fromgram \
+RUN if [ "$VOLTRA_BINARY_ONLY" = "0" ]; then git clone --depth=1 --filter=blob:none --sparse https://github.com/FromGram/server.git /tmp/fromgram \
     && git -C /tmp/fromgram sparse-checkout set data/official-gifts \
     && mkdir -p /src/data \
     && cp -a /tmp/fromgram/data/official-gifts /src/data/official-gifts \
     && test -s /src/data/official-gifts/manifest.json \
-    && rm -rf /tmp/fromgram
+    && rm -rf /tmp/fromgram; fi
 
 # Bundle Telegram's default/featured sticker, custom-emoji, and reaction seed
 # data. The upstream server imports it idempotently into PostgreSQL/blob storage
 # at startup through TELESRV_STICKER_SEED_DIR.
-RUN git clone --depth=1 --filter=blob:none --sparse https://github.com/owpengram/owpengram-server.git /tmp/owpengram \
+RUN if [ "$VOLTRA_BINARY_ONLY" = "0" ]; then git clone --depth=1 --filter=blob:none --sparse https://github.com/owpengram/owpengram-server.git /tmp/owpengram \
     && git -C /tmp/owpengram sparse-checkout set data/sticker-seed \
     && cp -a /tmp/owpengram/data/sticker-seed /src/data/sticker-seed \
     && test -d /src/data/sticker-seed/telegram_default_stickers_export \
     && test -d /src/data/sticker-seed/telegram_reactions_export \
-    && rm -rf /tmp/owpengram
+    && rm -rf /tmp/owpengram; fi
 
 # Optional Voltment native sponsored campaigns (disabled until operator verification).
 COPY patches/voltment_ads_handler.patch /tmp/voltment_ads_handler.patch
@@ -115,6 +117,10 @@ RUN GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
     go build -trimpath \
       -ldflags="-s -w -X main.gitCommit=${UPSTREAM_COMMIT} -X main.gitBranch=main -X main.gitTreeState=clean -X main.buildTime=${BUILD_DATE}" \
       -o /out/telesrv ./cmd/telesrv
+
+# Candidate overlays only the newly compiled binary on the known working server image.
+FROM ghcr.io/chelixxx/voltra-server@sha256:667c975fb7e1ea17f03ab2b91b1b2d21fdfc6c5360fb10de3a881e620c8278f2 AS ads-candidate
+COPY --from=build /out/telesrv /usr/local/bin/telesrv
 
 # Build the admin console from the same pinned source and patched read-store query.
 FROM build AS build-admin
