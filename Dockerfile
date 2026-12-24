@@ -99,6 +99,15 @@ RUN git clone --depth=1 --filter=blob:none --sparse https://github.com/owpengram
     && test -d /src/data/sticker-seed/telegram_reactions_export \
     && rm -rf /tmp/owpengram
 
+# Optional Voltment native sponsored campaigns (disabled until operator verification).
+COPY patches/voltment_ads_handler.patch /tmp/voltment_ads_handler.patch
+RUN git apply --check /tmp/voltment_ads_handler.patch && git apply /tmp/voltment_ads_handler.patch
+COPY patches/voltment_ads_domain.go /src/internal/domain/voltment_ads.go
+COPY patches/voltment_ads_store.go /src/internal/store/postgres/voltment_ads.go
+COPY patches/voltment_ads_service.go /src/internal/app/moderation/voltment_ads.go
+COPY patches/voltment_ads_rpc.go /src/internal/rpc/voltment_ads.go
+RUN gofmt -w /src/internal/domain/voltment_ads.go /src/internal/store/postgres/voltment_ads.go /src/internal/app/moderation/voltment_ads.go /src/internal/rpc/voltment_ads.go
+
 ENV CGO_ENABLED=0
 RUN go mod download
 
